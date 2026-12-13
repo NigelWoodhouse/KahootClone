@@ -32,7 +32,12 @@ func (a *App) Init() {
 	a.setupServices()
 	a.setupHttp()
 
-	log.Fatal(a.httpServer.Listen(":3000"))
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3000"
+	}
+
+	log.Fatal(a.httpServer.Listen(":" + port))
 }
 
 func (a *App) setupHttp() {
@@ -55,7 +60,26 @@ func (a *App) setupHttp() {
 	wsController := controller.Ws(a.netService)
 	app.Get("/ws", websocket.New(wsController.Ws))
 
+	if staticDir := resolveStaticDir(); staticDir != "" {
+		app.Static("/", staticDir)
+	}
+
 	a.httpServer = app
+}
+
+func resolveStaticDir() string {
+	if dir := os.Getenv("STATIC_DIR"); dir != "" {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return dir
+		}
+	}
+
+	for _, dir := range []string{"./dist", "../frontend/dist", "./frontend/dist"} {
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			return dir
+		}
+	}
+	return ""
 }
 
 func (a *App) setupServices() {

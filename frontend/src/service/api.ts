@@ -1,8 +1,10 @@
 import { createDefaultQuestion, type Quiz } from "../model/quiz";
 
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
 export class ApiService {
     async getQuizById(id: string): Promise<Quiz | null> {
-        let response = await fetch(`http://localhost:3000/api/quizzes/${id}`);
+        let response = await fetch(`${API_BASE}/api/quizzes/${id}`);
         if (!response.ok) {
             return null;
         }
@@ -12,7 +14,7 @@ export class ApiService {
     }
 
     async getQuizzes(): Promise<Quiz[]> {
-        let response = await fetch("http://localhost:3000/api/quizzes");
+        let response = await fetch(`${API_BASE}/api/quizzes`);
         if (!response.ok) {
             alert("Failed to fetch quizzes!");
             return [];
@@ -23,7 +25,7 @@ export class ApiService {
     }
 
     async createQuiz(name: string = "New Quiz"): Promise<Quiz | null> {
-        let response = await fetch("http://localhost:3000/api/quizzes", {
+        let response = await fetch(`${API_BASE}/api/quizzes`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -44,7 +46,7 @@ export class ApiService {
     }
 
     async saveQuiz(quizId: string, quiz: Quiz) {
-        let response = await fetch(`http://localhost:3000/api/quizzes/${quizId}`, {
+        let response = await fetch(`${API_BASE}/api/quizzes/${quizId}`, {
             method: "PUT",
             body: JSON.stringify(quiz),
             headers: {
@@ -60,7 +62,7 @@ export class ApiService {
 
     async deleteQuiz(quizId: string): Promise<boolean> {
         try {
-            const response = await fetch(`http://localhost:3000/api/quizzes/${quizId}`, {
+            const response = await fetch(`${API_BASE}/api/quizzes/${quizId}`, {
                 method: "DELETE"
             });
 
@@ -81,7 +83,7 @@ export class ApiService {
         formData.append("image", file);
 
         try {
-            const response = await fetch("http://localhost:3000/api/upload", {
+            const response = await fetch(`${API_BASE}/api/upload`, {
                 method: "POST",
                 body: formData
             });
@@ -109,9 +111,9 @@ export class ApiService {
             return imagePath;
         }
         if (imagePath.startsWith("/")) {
-            return `http://localhost:3000${imagePath}`;
+            return `${API_BASE}${imagePath}`;
         }
-        return `http://localhost:3000/api/images/${imagePath}`;
+        return `${API_BASE}/api/images/${imagePath}`;
     }
 }
 

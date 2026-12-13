@@ -1,0 +1,105 @@
+================================================================================
+KahootClone - Cloud & Network Hosting Guide
+================================================================================
+
+HOW THIS APP IS SET UP
+----------------------
+- Single-service architecture:
+  The Go backend (backend/cmd/quiz/quiz.go) serves:
+    1. API endpoints:       /api/...
+    2. WebSockets:          /ws
+    3. Built frontend UI:   / (served from frontend/dist or ./dist)
+- Dynamic URLs:
+  The frontend automatically uses the current domain/protocol for both API calls
+  (frontend/src/service/api.ts) and WebSockets (frontend/src/service/net.ts),
+  upgrading to wss:// automatically when hosted over HTTPS.
+- Important constraint (Single Instance):
+  Active game rooms and WebSocket connections are stored in memory inside
+  backend/internal/service/net.go. Deploy as ONE persistent server/container
+  instance (do not use serverless functions or scale across multiple instances).
+
+
+================================================================================
+PART 1: CLOUD HOSTING (PLAY FROM ANY DEVICE, ANYWHERE)
+================================================================================
+
+Step 1: Set up MongoDB Atlas (Database)
+---------------------------------------
+1. Create a free account and M0 cluster at https://www.mongodb.com/atlas
+2. Under Database Access, create a database user with a username and password.
+3. Under Network Access, allow access from your cloud host (for PaaS providers
+   like Render/Railway/Fly.io with dynamic IPs, add 0.0.0.0/0).
+4. Click "Connect" -> "Drivers" and copy your connection string:
+   Example:
+   mongodb+srv://<username>:<password>@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority
+   (Replace <username> and <password> with your database user's credentials.)
+
+
+Step 2: Push Your Code to GitHub
+--------------------------------
+1. Commit and push this repository to a GitHub repository.
+   (Note: backend/.env is already excluded by backend/.gitignore and
+   .dockerignore so your local secrets will not be pushed or baked into Docker.)
+
+
+Step 3: Deploy the Dockerfile to a Cloud Host
+---------------------------------------------
+Choose a persistent container host (single instance):
+  - Render (Web Service -> Docker)
+  - Railway (Deploy from GitHub repo -> auto-detects Dockerfile)
+  - Fly.io (fly launch / fly deploy using Dockerfile)
+  - Any VPS with Docker (docker build -t kahootclone . && docker run ...)
+
+Configuration on your cloud host:
+1. Runtime / Build: Use the root Dockerfile (Docker builds both frontend/dist
+   and the Go binary automatically).
+2. Instance count: Keep at 1 instance (required for in-memory game rooms).
+3. Environment Variables:
+   - MONGODB_URI = <your MongoDB Atlas connection string from Step 1>
+   - PORT = (usually injected automatically by Render/Railway/Fly.io; the Go
+     server reads PORT and defaults to 3000 if unset)
+   - STATIC_DIR = /app/dist (already set in Dockerfile)
+4. Deploy and note your public HTTPS URL (for example:
+   https://your-app-name.onrender.com).
+
+
+Step 4: Hosting & Connecting from Phones
+----------------------------------------
+1. Host screen (any laptop, desktop, tablet, or smartboard):
+   Open: https://<your-app-domain>/#/host
+   Create/select a quiz and start hosting to get a Game PIN / Code.
+
+2. Players (any phone on Wi-Fi or cellular data):
+   Open: https://<your-app-domain>
+   Enter the Game Code and player name to join.
+
+
+================================================================================
+PART 2: RUNNING ON LOCAL WI-FI (NO CLOUD NEEDED)
+================================================================================
+
+Option A: Single-port production mode on a host computer
+--------------------------------------------------------
+1. Build the frontend once:
+     cd frontend
+     npm run build
+2. Start the Go backend (it automatically serves ../frontend/dist on port 3000):
+     cd ../backend
+     go run cmd/quiz/quiz.go
+3. Allow TCP port 3000 through the host computer's firewall.
+4. Find the host computer's local IP (e.g., run `ipconfig` on Windows -> IPv4
+   Address like 192.168.1.42).
+5. Connect devices on the same Wi-Fi network:
+   - Host:   http://192.168.1.42:3000/#/host
+   - Phones: http://192.168.1.42:3000
+
+Option B: Local development mode (with hot reload)
+------------------------------------------------
+1. Terminal 1 (Backend on port 3000):
+     cd backend
+     go run cmd/quiz/quiz.go
+2. Terminal 2 (Frontend Vite dev server on port 5173, proxies /api and /ws):
+     cd frontend
+     npm run dev
+3. Open http://localhost:5173 (or http://<HOST_LAN_IP>:5173 from phones on the
+   same Wi-Fi; allow ports 5173 and 3000 in firewall if needed).
