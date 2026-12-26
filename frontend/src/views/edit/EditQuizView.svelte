@@ -55,33 +55,37 @@
 </script>
 
 {#if quiz != null}
-    <div class="page-background w-full p-2 flex justify-end items-center border-b">
-        <div class="flex items-center gap-2">
-            {#if saveSuccess}
-                <span class="text-xs text-emerald-600 font-semibold flex items-center gap-1">
-                    <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
-                    Saved to MongoDB!
-                </span>
-            {/if}
-            <input
-                type="text"
-                class="border rounded px-2 py-1 text-sm bg-white"
-                placeholder="Quiz name"
-                bind:value={quiz.name}
-            />
-            <Button on:click={save}>{isSaving ? "Saving..." : "Save"}</Button>
-            <Button on:click={onBack}>{"Back"}</Button>
+    <div class="page-background flex h-screen w-full flex-col overflow-hidden">
+        <div class="page-background flex w-full shrink-0 items-center justify-end border-b p-2">
+            <div class="flex items-center gap-2">
+                {#if saveSuccess}
+                    <span class="text-xs text-emerald-600 font-semibold flex items-center gap-1">
+                        <svg class="w-4 h-4 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                        Saved to MongoDB!
+                    </span>
+                {/if}
+                <input
+                    type="text"
+                    class="border rounded px-2 py-1 text-sm bg-white"
+                    placeholder="Quiz name"
+                    bind:value={quiz.name}
+                />
+                <Button on:click={save}>{isSaving ? "Saving..." : "Save"}</Button>
+                <Button on:click={onBack}>{"Back"}</Button>
+            </div>
         </div>
-    </div>
-    <div class="grid min-h-screen w-full grid-cols-[25%_minmax(0,1fr)]">
-        <EditSidebar bind:questions={quiz.questions} bind:selectedQuestion />
-        {#if selectedQuestion != null}
-            <EditQuestion
-                on:delete={onQuestionDelete}
-                on:change={() => quiz = quiz}
-                bind:selectedQuestion
-            />
-        {/if}
+        <div class="grid min-h-0 w-full flex-1 grid-cols-[25%_minmax(0,1fr)]">
+            <EditSidebar bind:questions={quiz.questions} bind:selectedQuestion />
+            {#if selectedQuestion != null}
+                <div class="h-full min-h-0 overflow-y-auto">
+                    <EditQuestion
+                        on:delete={onQuestionDelete}
+                        on:change={() => quiz = quiz}
+                        bind:selectedQuestion
+                    />
+                </div>
+            {/if}
+        </div>
     </div>
 {:else}
     Quiz not found.

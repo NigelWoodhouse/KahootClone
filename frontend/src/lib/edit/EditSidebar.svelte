@@ -21,18 +21,20 @@
     }
 </script>
 
-<div class="page-background flex min-h-screen w-full min-w-0 flex-col gap-1.5 overflow-hidden p-2">
-    {#each questions as question, index (question.id)}
-        <SidebarItem
-            {question}
-            {index}
-            total={questions.length}
-            bind:selectedQuestion
-            on:moveUp={() => moveQuestion(index, -1)}
-            on:moveDown={() => moveQuestion(index, 1)}
-        />
-    {/each}
-    <div class="mt-1 flex w-full items-center justify-center">
-        <Button on:click={addNew}>Add new</Button>
+<div class="page-background h-full min-h-0 w-full min-w-0 overflow-y-auto p-2">
+    <div class="flex flex-col gap-1.5">
+        {#each questions as question, index (question.id)}
+            <SidebarItem
+                {question}
+                {index}
+                total={questions.length}
+                bind:selectedQuestion
+                on:moveUp={() => moveQuestion(index, -1)}
+                on:moveDown={() => moveQuestion(index, 1)}
+            />
+        {/each}
+        <div class="mt-1 flex w-full items-center justify-center">
+            <Button on:click={addNew}>Add new</Button>
+        </div>
     </div>
 </div>

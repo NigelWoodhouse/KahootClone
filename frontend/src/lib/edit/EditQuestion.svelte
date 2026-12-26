@@ -131,8 +131,8 @@
     }
 </script>
 
-<div class="page-background w-full min-w-0 p-6">
-	<div class="flex flex-col min-h-[95%] border rounded-lg shadow-sm overflow-hidden">
+<div class="page-background flex min-h-full w-full min-w-0 flex-col p-6">
+	<div class="flex flex-1 flex-col border rounded-lg shadow-sm overflow-hidden">
 		<div
 			class="flex items-start gap-4 border-b p-3"
 		>
