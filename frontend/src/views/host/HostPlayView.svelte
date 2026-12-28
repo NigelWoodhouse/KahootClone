@@ -1,10 +1,17 @@
 <script lang="ts">
+    import Button from "../../lib/Button.svelte";
     import QuizChoiceCard from "../../lib/play/QuizChoiceCard.svelte";
     import { COLORS, type QuizChoice } from "../../model/quiz";
-    import { tick, currentQuestion, gameState, questionImage } from "../../service/host/host";
+    import { HostGame, tick, currentQuestion, gameState, questionImage } from "../../service/host/host";
     import { GameState } from "../../service/net";
     import { apiService } from "../../service/api";
     import { sanitizeRichText } from "../../lib/richText";
+
+    export let game: HostGame;
+
+    function endQuestion() {
+        game.endQuestion();
+    }
 
     function getCardColor(choice: QuizChoice, currentGameState: GameState, defaultColor: string){
         if(currentGameState != GameState.Reveal)
@@ -58,7 +65,6 @@
     }
 
     $: displayImage = $questionImage || $currentQuestion?.questionImage || "";
-    // export let game: HostGame;
 </script>
 
 <div class="page-background relative isolate flex h-dvh min-h-0 w-full flex-col overflow-hidden text-white">
@@ -70,16 +76,21 @@
         {/each}
     </ul>
 {#if $currentQuestion != null}
-        {#if $tick > 0}
-            <div class="absolute top-6 right-6 z-10 flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold">
-                <svg class="w-6 h-6 text-yellow-300 animate-spin-slow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="10" stroke-width="2" />
-                    <polyline points="12 6 12 12 16 14" stroke-width="2" stroke-linecap="round" />
-                </svg>
-                <span class="text-2xl font-bold">{$tick}s</span>
-            </div>
-        {/if}
-        <div class="relative z-10 flex h-[20vh] min-h-28 max-h-56 shrink-0 items-center justify-center px-6 text-center">
+        <div class="relative z-30 flex min-h-16 shrink-0 items-center justify-end gap-4 px-10 pt-4">
+            {#if $tick > 0}
+                <div class="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-sm font-semibold">
+                    <svg class="w-5 h-5 text-yellow-300 animate-spin-slow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="10" stroke-width="2" />
+                        <polyline points="12 6 12 12 16 14" stroke-width="2" stroke-linecap="round" />
+                    </svg>
+                    <span class="text-xl font-bold">{$tick}s</span>
+                </div>
+            {/if}
+            {#if $gameState === GameState.Play}
+                <Button on:click={endQuestion}>End Question</Button>
+            {/if}
+        </div>
+        <div class="relative z-10 flex h-[18vh] min-h-24 max-h-52 shrink-0 items-center justify-center px-6 text-center">
             <div
                 use:fitQuestionText
                 class="rich-text-content w-full max-w-5xl text-6xl font-bold tracking-tight text-white drop-shadow"

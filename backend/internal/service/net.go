@@ -55,6 +55,9 @@ type CancelGamePacket struct {
 type StartGamePacket struct {
 }
 
+type EndQuestionPacket struct {
+}
+
 type TickPacket struct {
 	Tick int `json:"tick"`
 }
@@ -94,6 +97,10 @@ func (c *NetService) packetIdToPacket(packetId uint8) any {
 	case 11:
 		{
 			return &CancelGamePacket{}
+		}
+	case 12:
+		{
+			return &EndQuestionPacket{}
 		}
 	}
 
@@ -137,6 +144,10 @@ func (c *NetService) packetToPacketId(packet any) (uint8, error) {
 	case CancelGamePacket:
 		{
 			return 11, nil
+		}
+	case EndQuestionPacket:
+		{
+			return 12, nil
 		}
 	}
 
@@ -255,6 +266,16 @@ func (c *NetService) OnIncomingMessage(con *websocket.Conn, mt int, msg []byte) 
 			game.StartOrSkip()
 			break
 		}
+	case *EndQuestionPacket:
+		{
+			game := c.getGameByHost(con)
+			if game == nil {
+				return
+			}
+
+			game.EndQuestion()
+			break
+		}
 	case *CancelGamePacket:
 		{
 			game := c.getGameByHost(con)
@@ -296,6 +317,10 @@ func (c *NetService) OnIncomingMessage(con *websocket.Conn, mt int, msg []byte) 
 }
 
 func (c *NetService) SendPacket(connection *websocket.Conn, packet any) error {
+	if connection == nil {
+		return nil
+	}
+
 	bytes, err := c.PacketToBytes(packet)
 	if err != nil {
 		return err

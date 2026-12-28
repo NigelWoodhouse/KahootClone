@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/gofiber/contrib/websocket"
@@ -50,6 +51,7 @@ type Game struct {
 
 	Host       *websocket.Conn
 	netService *NetService
+	mu         sync.Mutex
 }
 
 func generateCode() string {
@@ -71,24 +73,58 @@ func newGame(quiz entity.Quiz, host *websocket.Conn, netService *NetService) Gam
 }
 
 func (g *Game) StartOrSkip() {
-	if g.State == LobbyState {
-		g.Start()
-	} else {
-		g.NextQuestion()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	switch g.State {
+	case LobbyState:
+		g.startLocked()
+	case PlayState:
+		g.endQuestionLocked()
+	case RevealState:
+		g.intermissionLocked()
+	case IntermissionState:
+		g.nextQuestionLocked()
+	}
+}
+
+func (g *Game) EndQuestion() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.endQuestionLocked()
+}
+
+func (g *Game) endQuestionLocked() {
+	if g.State == PlayState {
+		g.revealLocked()
 	}
 }
 
 func (g *Game) Start() {
-	g.ChangeState(PlayState)
-	g.NextQuestion()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.startLocked()
+}
+
+func (g *Game) startLocked() {
+	g.changeStateLocked(PlayState)
+	g.nextQuestionLocked()
 
 	go func() {
 		for {
-			if g.Ended {
+			g.mu.Lock()
+			ended := g.Ended
+			if !ended {
+				g.tickLocked()
+			}
+			g.mu.Unlock()
+
+			if ended {
 				return
 			}
 
-			g.Tick()
 			time.Sleep(time.Second)
 		}
 	}()
@@ -102,8 +138,15 @@ func (g *Game) ResetPlayerAnswerStates() {
 }
 
 func (g *Game) End() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.endLocked()
+}
+
+func (g *Game) endLocked() {
 	g.Ended = true
-	g.ChangeState(EndState)
+	g.changeStateLocked(EndState)
 
 	packet := LeaderboardPacket{
 		Points: g.getLeaderboard(),
@@ -115,15 +158,22 @@ func (g *Game) End() {
 }
 
 func (g *Game) NextQuestion() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.nextQuestionLocked()
+}
+
+func (g *Game) nextQuestionLocked() {
 	g.CurrentQuestion++
 
 	if g.CurrentQuestion >= len(g.Quiz.Questions) {
-		g.End()
+		g.endLocked()
 		return
 	}
 
 	g.ResetPlayerAnswerStates()
-	g.ChangeState(PlayState)
+	g.changeStateLocked(PlayState)
 
 	currentQuestion := g.getCurrentQuestion()
 	g.Time = currentQuestion.Time
@@ -133,9 +183,7 @@ func (g *Game) NextQuestion() {
 	})
 }
 
-func (g *Game) Reveal() {
-	g.Time = 5
-
+func (g *Game) sendPlayerRevealsLocked() {
 	for _, player := range g.Players {
 		if !player.Answered {
 			player.LastAwardedPoints = 0
@@ -145,11 +193,29 @@ func (g *Game) Reveal() {
 			Points: player.LastAwardedPoints,
 		})
 	}
+}
 
-	g.ChangeState(RevealState)
+func (g *Game) Reveal() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.revealLocked()
+}
+
+func (g *Game) revealLocked() {
+	g.Time = 5
+	g.sendPlayerRevealsLocked()
+	g.changeStateLocked(RevealState)
 }
 
 func (g *Game) Tick() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.tickLocked()
+}
+
+func (g *Game) tickLocked() {
 	g.Time--
 	g.netService.SendPacket(g.Host, TickPacket{
 		Tick: g.Time,
@@ -158,27 +224,25 @@ func (g *Game) Tick() {
 	if g.Time == 0 {
 		switch g.State {
 		case PlayState:
-			{
-				g.Reveal()
-				break
-			}
+			g.revealLocked()
 		case RevealState:
-			{
-				g.Intermission()
-				break
-			}
+			g.intermissionLocked()
 		case IntermissionState:
-			{
-				g.NextQuestion()
-				break
-			}
+			g.nextQuestionLocked()
 		}
 	}
 }
 
 func (g *Game) Intermission() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.intermissionLocked()
+}
+
+func (g *Game) intermissionLocked() {
 	g.Time = 10
-	g.ChangeState(IntermissionState)
+	g.changeStateLocked(IntermissionState)
 
 	// var intermissionImage string
 	var questionName string
@@ -215,13 +279,27 @@ func (g *Game) getLeaderboard() []LeaderboardEntry {
 }
 
 func (g *Game) ChangeState(state GameState) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	g.changeStateLocked(state)
+}
+
+func (g *Game) changeStateLocked(state GameState) {
 	g.State = state
-	g.BroadcastPacket(ChangeGameStatePacket{
+	g.broadcastPacketLocked(ChangeGameStatePacket{
 		State: state,
 	}, true)
 }
 
 func (g *Game) BroadcastPacket(packet any, includeHost bool) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.broadcastPacketLocked(packet, includeHost)
+}
+
+func (g *Game) broadcastPacketLocked(packet any, includeHost bool) error {
 	for _, player := range g.Players {
 		err := g.netService.SendPacket(player.Connection, packet)
 		if err != nil {
@@ -240,6 +318,9 @@ func (g *Game) BroadcastPacket(packet any, includeHost bool) error {
 }
 
 func (g *Game) OnPlayerJoin(name string, connection *websocket.Conn) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
 	fmt.Println(name, "joined the game")
 
 	player := Player{
@@ -259,6 +340,9 @@ func (g *Game) OnPlayerJoin(name string, connection *websocket.Conn) {
 }
 
 func (g *Game) OnPlayerDisconnect(player *Player) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
 	filter := []*Player{}
 	for _, p := range g.Players {
 		if p.Id == player.Id {
@@ -314,13 +398,20 @@ func (g *Game) isCorrectChoice(choiceIndex int) bool {
 
 func (g *Game) getPointsReward() int {
 	answered := len(g.getCorrectAnsweredPlayers())
-	orderReward := 900 - (100 * math.Min(9, float64(answered)))
-	timeReward := g.Time * (100 / 60)
+	orderReward := 1000 - (100 * math.Min(9, float64(answered)))
+	timePenalty := 100 - int((math.Atan(float64(g.Time)/20))*80)
 
-	return int(orderReward) + timeReward
+	return int(orderReward) - timePenalty
 }
 
 func (g *Game) OnPlayerAnswer(choice int, player *Player) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if g.State != PlayState || player.Answered {
+		return
+	}
+
 	correct := g.isCorrectChoice(choice)
 	if correct {
 		player.LastAwardedPoints = g.getPointsReward()
@@ -333,6 +424,6 @@ func (g *Game) OnPlayerAnswer(choice int, player *Player) {
 	player.AnsweredCorrectly = correct
 
 	if len(g.getAnsweredPlayers()) == len(g.Players) {
-		g.Reveal()
+		g.revealLocked()
 	}
 }

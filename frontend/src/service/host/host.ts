@@ -50,6 +50,10 @@ export class HostGame {
         this.net.sendPacket({ id: PacketTypes.StartGame });
     }
 
+    endQuestion() {
+        this.net.sendPacket({ id: PacketTypes.EndQuestion });
+    }
+
     cancel() {
         this.net.sendPacket({ id: PacketTypes.CancelGame });
     }

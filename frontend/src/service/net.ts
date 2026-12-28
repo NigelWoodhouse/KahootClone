@@ -12,7 +12,8 @@ export enum PacketTypes {
     PlayerReveal,
     Leaderboard,
     PlayerDisconnect,
-    CancelGame
+    CancelGame,
+    EndQuestion
 }
 
 export enum GameState {
