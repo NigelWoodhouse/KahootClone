@@ -241,7 +241,7 @@ func (g *Game) Intermission() {
 }
 
 func (g *Game) intermissionLocked() {
-	g.Time = 10
+	g.Time = 15
 	g.changeStateLocked(IntermissionState)
 
 	// var intermissionImage string
@@ -399,7 +399,7 @@ func (g *Game) isCorrectChoice(choiceIndex int) bool {
 func (g *Game) getPointsReward() int {
 	answered := len(g.getCorrectAnsweredPlayers())
 	orderReward := 1000 - (100 * math.Min(9, float64(answered)))
-	timePenalty := 100 - int((math.Atan(float64(g.Time)/20))*80)
+	timePenalty := int(math.Sqrt(float64(60-g.Time)) * 12.9)
 
 	return int(orderReward) - timePenalty
 }
