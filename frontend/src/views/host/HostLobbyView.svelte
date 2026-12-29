@@ -1,6 +1,11 @@
 <script lang="ts">
     import Button from "../../lib/Button.svelte";
-    import { players, type HostGame, gameCancelled, gameCode } from "../../service/host/host";
+    import {
+        players,
+        type HostGame,
+        gameCancelled,
+        gameCode,
+    } from "../../service/host/host";
 
     export let game: HostGame;
     let debugMessage = "";
@@ -36,9 +41,10 @@
             }
         }
 
-        debugMessage = opened === 8
-            ? "Opened 8 debug player windows."
-            : `Opened ${opened} of 8 player windows. Allow pop-ups to open the rest.`;
+        debugMessage =
+            opened === 8
+                ? "Opened 8 debug player windows."
+                : `Opened ${opened} of 8 player windows. Allow pop-ups to open the rest.`;
     }
 
     const bubblePatterns = [
@@ -77,13 +83,17 @@
             return {
                 ...pattern,
                 player,
-                animationDelay: player ? -pattern.duration * 0.45 : pattern.delay,
+                animationDelay: player
+                    ? -pattern.duration * 0.45
+                    : pattern.delay,
             };
         },
     );
 </script>
 
-<div class="page-background relative isolate min-h-screen w-full overflow-hidden p-8">
+<div
+    class="page-background relative isolate min-h-screen w-full overflow-hidden p-8"
+>
     <ul class="bubbles" aria-hidden="true">
         {#each bubbles as bubble, i (bubble.player?.id ?? `decoration-${i}`)}
             <li
@@ -100,18 +110,30 @@
         {#if $gameCancelled}
             <div class="text-center text-white roundered-xl">
                 <h2 class="text-4xl">Game Cancelled</h2>
-                <p class="mt-4">The session is closed and all players have been disconnected.</p>
+                <p class="mt-4">
+                    The session is closed and all players have been
+                    disconnected.
+                </p>
                 <Button on:click={chooseQuiz}>Choose Quiz</Button>
             </div>
         {:else}
             <div class="flex justify-end px-4 gap-4 roundered-xl">
-                <Button on:click={() => openDebugPlayers(1)}>Debug: Open 1 Player</Button>
-                <Button on:click={() => openDebugPlayers(8)}>Debug: Open 8 Players</Button>
+                <Button on:click={() => openDebugPlayers(1)}>
+                    Debug: Open 1 Player
+                </Button>
+                <Button on:click={() => openDebugPlayers(8)}>
+                    Debug: Open 8 Players
+                </Button>
+                <Button on:click={() => openDebugPlayers(16)}>
+                    Debug: Open 16 Players
+                </Button>
                 <Button on:click={start}>Start Game</Button>
                 <Button on:click={cancel}>Cancel Game</Button>
             </div>
             {#if debugMessage}
-                <p class="mt-3 text-right text-white" role="status">{debugMessage}</p>
+                <p class="mt-3 text-right text-white" role="status">
+                    {debugMessage}
+                </p>
             {/if}
             <div class="text-center text-white">
                 <h2 class="text-4xl">Join with game code</h2>
