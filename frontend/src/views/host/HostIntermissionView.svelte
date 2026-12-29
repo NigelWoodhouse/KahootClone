@@ -125,8 +125,15 @@
                 <div
                     class="flex h-full min-h-0 min-w-0 flex-1 items-center justify-center px-4"
                 >
-                    <div class="flex h-full min-h-0 w-[28rem] max-w-full items-center justify-center overflow-y-auto">
-                        <Leaderboard finish={true} leaderboard={$leaderboard} fit={true} />
+                    <div
+                        class="flex h-full min-h-0 w-[80%] max-w-full items-center justify-center overflow-y-auto"
+                    >
+                        <Leaderboard
+                            finish={true}
+                            leaderboard={$leaderboard}
+                            fit={false}
+                            limit={8}
+                        />
                     </div>
                 </div>
             </div>
@@ -134,7 +141,11 @@
             <div
                 class="flex h-full min-h-0 w-[28rem] max-w-full items-center justify-center overflow-y-auto"
             >
-                <Leaderboard finish={true} leaderboard={$leaderboard} fit={true} />
+                <Leaderboard
+                    finish={true}
+                    leaderboard={$leaderboard}
+                    fit={true}
+                />
             </div>
         {/if}
     </div>
