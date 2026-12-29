@@ -132,7 +132,7 @@
                             finish={true}
                             leaderboard={$leaderboard}
                             fit={false}
-                            limit={8}
+                            limit={5}
                         />
                     </div>
                 </div>
