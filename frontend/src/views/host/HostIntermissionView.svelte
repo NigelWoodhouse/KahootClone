@@ -144,7 +144,8 @@
                 <Leaderboard
                     finish={true}
                     leaderboard={$leaderboard}
-                    fit={true}
+                    fit={false}
+                    limit={5}
                 />
             </div>
         {/if}
