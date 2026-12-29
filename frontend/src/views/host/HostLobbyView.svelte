@@ -114,7 +114,11 @@
                     The session is closed and all players have been
                     disconnected.
                 </p>
-                <Button on:click={chooseQuiz}>Choose Quiz</Button>
+                <div
+                    class="actions rounded-xl justify-center sized-box mt-4 flex gap-2"
+                >
+                    <Button on:click={chooseQuiz}>Choose Quiz</Button>
+                </div>
             </div>
         {:else}
             <div class="flex justify-end px-4 gap-4 roundered-xl">
