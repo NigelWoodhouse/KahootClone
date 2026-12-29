@@ -22,6 +22,7 @@ type Player struct {
 	LastAwardedPoints int             `json:"-"`
 	Answered          bool            `json:"-"`
 	AnsweredCorrectly bool            `json:"-"`
+	Connected         bool            `json:"-"`
 }
 
 type GameState int
@@ -151,9 +152,12 @@ func (g *Game) endLocked() {
 	packet := LeaderboardPacket{
 		Points: g.getLeaderboard(),
 	}
-	g.netService.SendPacket(g.Host, packet)
+	_ = g.netService.SendPacket(g.Host, packet)
 	for _, player := range g.Players {
-		g.netService.SendPacket(player.Connection, packet)
+		if !player.Connected {
+			continue
+		}
+		_ = g.netService.SendPacket(player.Connection, packet)
 	}
 }
 
@@ -189,7 +193,11 @@ func (g *Game) sendPlayerRevealsLocked() {
 			player.LastAwardedPoints = 0
 		}
 
-		g.netService.SendPacket(player.Connection, PlayerRevealPacket{
+		if !player.Connected {
+			continue
+		}
+
+		_ = g.netService.SendPacket(player.Connection, PlayerRevealPacket{
 			Points: player.LastAwardedPoints,
 		})
 	}
@@ -244,20 +252,25 @@ func (g *Game) intermissionLocked() {
 	g.Time = 15
 	g.changeStateLocked(IntermissionState)
 
-	// var intermissionImage string
+	packet := g.buildLeaderboardPacketLocked()
+	_ = g.netService.SendPacket(g.Host, packet)
+	for _, player := range g.Players {
+		if !player.Connected {
+			continue
+		}
+		_ = g.netService.SendPacket(player.Connection, packet)
+	}
+}
+
+func (g *Game) buildLeaderboardPacketLocked() LeaderboardPacket {
 	var questionName string
 	if g.CurrentQuestion >= 0 && g.CurrentQuestion < len(g.Quiz.Questions) {
 		currentQ := g.Quiz.Questions[g.CurrentQuestion]
-		// intermissionImage = currentQ.IntermissionImage
 		questionName = currentQ.Name
 	}
-	packet := LeaderboardPacket{
+	return LeaderboardPacket{
 		Points:       g.getLeaderboard(),
 		QuestionName: questionName,
-	}
-	g.netService.SendPacket(g.Host, packet)
-	for _, player := range g.Players {
-		g.netService.SendPacket(player.Connection, packet)
 	}
 }
 
@@ -301,15 +314,16 @@ func (g *Game) BroadcastPacket(packet any, includeHost bool) error {
 
 func (g *Game) broadcastPacketLocked(packet any, includeHost bool) error {
 	for _, player := range g.Players {
-		err := g.netService.SendPacket(player.Connection, packet)
-		if err != nil {
-			return err
+		if !player.Connected {
+			continue
+		}
+		if err := g.netService.SendPacket(player.Connection, packet); err != nil {
+			fmt.Println(err)
 		}
 	}
 
 	if includeHost {
-		err := g.netService.SendPacket(g.Host, packet)
-		if err != nil {
+		if err := g.netService.SendPacket(g.Host, packet); err != nil {
 			return err
 		}
 	}
@@ -317,9 +331,53 @@ func (g *Game) broadcastPacketLocked(packet any, includeHost bool) error {
 	return nil
 }
 
-func (g *Game) OnPlayerJoin(name string, connection *websocket.Conn) {
+func (g *Game) findPlayerByIdLocked(playerId string) *Player {
+	if playerId == "" {
+		return nil
+	}
+	for _, player := range g.Players {
+		if player.Id.String() == playerId {
+			return player
+		}
+	}
+	return nil
+}
+
+func (g *Game) syncPlayerStateLocked(player *Player) {
+	if g.netService == nil {
+		return
+	}
+
+	_ = g.netService.SendPacket(player.Connection, ChangeGameStatePacket{
+		State: g.State,
+	})
+	_ = g.netService.SendPacket(player.Connection, PlayerSessionPacket{
+		PlayerId:          player.Id.String(),
+		TotalPoints:       player.Points,
+		Answered:          player.Answered,
+		LastAwardedPoints: player.LastAwardedPoints,
+	})
+
+	if g.State == IntermissionState {
+		_ = g.netService.SendPacket(player.Connection, g.buildLeaderboardPacketLocked())
+	} else if g.State == EndState {
+		_ = g.netService.SendPacket(player.Connection, LeaderboardPacket{
+			Points: g.getLeaderboard(),
+		})
+	}
+}
+
+func (g *Game) OnPlayerConnect(name string, playerId string, connection *websocket.Conn) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+
+	if existing := g.findPlayerByIdLocked(playerId); existing != nil {
+		existing.Connection = connection
+		existing.Connected = true
+		fmt.Println(existing.Name, "reconnected to the game")
+		g.syncPlayerStateLocked(existing)
+		return
+	}
 
 	fmt.Println(name, "joined the game")
 
@@ -327,36 +385,34 @@ func (g *Game) OnPlayerJoin(name string, connection *websocket.Conn) {
 		Id:         uuid.New(),
 		Name:       name,
 		Connection: connection,
+		Connected:  true,
 	}
 	g.Players = append(g.Players, &player)
 
-	g.netService.SendPacket(connection, ChangeGameStatePacket{
-		State: g.State,
-	})
+	g.syncPlayerStateLocked(&player)
 
-	g.netService.SendPacket(g.Host, PlayerJoinPacket{
-		Player: player,
-	})
+	if g.netService != nil {
+		_ = g.netService.SendPacket(g.Host, PlayerJoinPacket{
+			Player: player,
+		})
+	}
 }
 
-func (g *Game) OnPlayerDisconnect(player *Player) {
+func (g *Game) OnPlayerJoin(name string, connection *websocket.Conn) {
+	g.OnPlayerConnect(name, "", connection)
+}
+
+func (g *Game) OnPlayerDisconnect(player *Player, connection *websocket.Conn) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
-	filter := []*Player{}
-	for _, p := range g.Players {
-		if p.Id == player.Id {
-			continue
-		}
-
-		filter = append(filter, p)
+	if player == nil || (connection != nil && player.Connection != connection) {
+		return
 	}
 
-	fmt.Println(player.Name, "left the game")
-	g.Players = filter
-	g.netService.SendPacket(g.Host, PlayerDisconnectPacket{
-		PlayerId: player.Id,
-	})
+	fmt.Println(player.Name, "disconnected from the game")
+	player.Connected = false
+	player.Connection = nil
 }
 
 func (g *Game) getAnsweredPlayers() []*Player {
@@ -404,6 +460,21 @@ func (g *Game) getPointsReward() int {
 	return int(orderReward) - timePenalty
 }
 
+func (g *Game) allConnectedPlayersAnsweredLocked() bool {
+	connectedCount := 0
+	for _, player := range g.Players {
+		if !player.Connected {
+			continue
+		}
+		connectedCount++
+		if !player.Answered {
+			return false
+		}
+	}
+
+	return connectedCount > 0
+}
+
 func (g *Game) OnPlayerAnswer(choice int, player *Player) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -423,7 +494,7 @@ func (g *Game) OnPlayerAnswer(choice int, player *Player) {
 	player.Answered = true
 	player.AnsweredCorrectly = correct
 
-	if len(g.getAnsweredPlayers()) == len(g.Players) {
+	if g.allConnectedPlayersAnsweredLocked() {
 		g.revealLocked()
 	}
 }

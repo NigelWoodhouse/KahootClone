@@ -6,6 +6,7 @@
     export let finish = false;
     export let limit: number | undefined = undefined;
     export let position: number | undefined = undefined;
+    export let fit = false;
 
     const finishColors = ["bg-yellow-500", "bg-[silver]", "bg-yellow-700"];
 
@@ -69,13 +70,24 @@
     }
 </script>
 
-<div class="w-full max-w-2xl rounded-3xl shadow-2xl">
-    <GlobalLiquidGlass>
-        <div class="flex flex-col gap-3 p-4 rounded-3xl">
+<div
+    class="w-full max-w-2xl rounded-3xl"
+    class:flex={fit}
+    class:h-full={fit}
+    class:min-h-0={fit}
+>
+    <GlobalLiquidGlass {fit}>
+        <div
+            class="flex flex-col gap-3 rounded-3xl p-4"
+            class:h-full={fit}
+            class:min-h-0={fit}
+        >
             <h2 class="text-white text-center text-3xl">Leaderboard</h2>
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div
                 class="flex flex-col gap-3 overflow-y-auto pr-2"
+                class:flex-1={fit}
+                class:min-h-0={fit}
                 style={scrollHeight ? `max-height: ${scrollHeight};` : undefined}
                 use:autoScroll={visibleLimit !== undefined && focusIndex === undefined}
                 role="region"

@@ -123,16 +123,16 @@
                     />
                 </div>
                 <div
-                    class="flex max-h-full min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto"
+                    class="flex h-full min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto"
                 >
-                    <Leaderboard finish={true} leaderboard={$leaderboard} />
+                    <Leaderboard finish={true} leaderboard={$leaderboard} fit={true} />
                 </div>
             </div>
         {:else}
             <div
-                class="flex max-h-full w-full max-w-md items-center justify-center overflow-y-auto"
+                class="flex h-full min-h-0 w-full max-w-md items-center justify-center overflow-y-auto"
             >
-                <Leaderboard finish={true} leaderboard={$leaderboard} />
+                <Leaderboard finish={true} leaderboard={$leaderboard} fit={true} />
             </div>
         {/if}
     </div>

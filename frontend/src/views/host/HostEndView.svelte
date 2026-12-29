@@ -31,8 +31,11 @@
     <div class="relative z-10 flex w-full flex-col items-center">
         <h2 class="text-center text-white text-4xl font-bold sm:text-5xl">Game Ended!</h2>
 
-        <div class="mt-4 flex w-full justify-center">
-            <Leaderboard finish={true} leaderboard={$leaderboard} limit={5} />
+        <div class="mt-4 flex max-h-[calc(100dvh-10rem)] w-full justify-center overflow-y-auto">
+            <Leaderboard
+                finish={true}
+                leaderboard={$leaderboard}
+            />
         </div>
 
         <div class="mt-4">

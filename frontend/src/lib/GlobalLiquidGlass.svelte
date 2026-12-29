@@ -2,7 +2,7 @@
     import type { Snippet } from "svelte";
     import { LiquidGlass } from "liquid-glass-svelte";
 
-    let { children }: { children: Snippet; } = $props();
+    let { children, fit = false }: { children: Snippet; fit?: boolean; } = $props();
 
     const options = {
         mainBackgroundColor: "hsla(0, 0%, 75%, 0.1)",
@@ -17,6 +17,6 @@
     } as const;
 </script>
 
-<LiquidGlass class="global-liquid-glass" {options}>
+<LiquidGlass class="global-liquid-glass {fit ? 'h-full min-h-0' : ''}" {options}>
     {@render children()}
 </LiquidGlass>

@@ -25,8 +25,9 @@ func Net(quizService *QuizService) *NetService {
 }
 
 type ConnectPacket struct {
-	Code string `json:"code"`
-	Name string `json:"name"`
+	Code     string `json:"code"`
+	Name     string `json:"name"`
+	PlayerId string `json:"playerId,omitempty"`
 }
 
 type HostGamePacket struct {
@@ -56,6 +57,13 @@ type StartGamePacket struct {
 }
 
 type EndQuestionPacket struct {
+}
+
+type PlayerSessionPacket struct {
+	PlayerId          string `json:"playerId"`
+	TotalPoints       int    `json:"totalPoints"`
+	Answered          bool   `json:"answered"`
+	LastAwardedPoints int    `json:"lastAwardedPoints"`
 }
 
 type TickPacket struct {
@@ -101,6 +109,10 @@ func (c *NetService) packetIdToPacket(packetId uint8) any {
 	case 12:
 		{
 			return &EndQuestionPacket{}
+		}
+	case 13:
+		{
+			return &PlayerSessionPacket{}
 		}
 	}
 
@@ -149,6 +161,10 @@ func (c *NetService) packetToPacketId(packet any) (uint8, error) {
 		{
 			return 12, nil
 		}
+	case PlayerSessionPacket:
+		{
+			return 13, nil
+		}
 	}
 
 	return 0, errors.New("invalid packet type")
@@ -192,7 +208,7 @@ func (c *NetService) OnDisconnect(con *websocket.Conn) {
 		return
 	}
 
-	game.OnPlayerDisconnect(player)
+	game.OnPlayerDisconnect(player, con)
 }
 
 func (c *NetService) OnIncomingMessage(con *websocket.Conn, mt int, msg []byte) {
@@ -221,10 +237,11 @@ func (c *NetService) OnIncomingMessage(con *websocket.Conn, mt int, msg []byte) 
 		{
 			game := c.getGameByCode(data.Code)
 			if game == nil {
+				_ = c.SendPacket(con, CancelGamePacket{})
 				return
 			}
 
-			game.OnPlayerJoin(data.Name, con)
+			game.OnPlayerConnect(data.Name, data.PlayerId, con)
 			break
 		}
 	case *HostGamePacket:
@@ -294,6 +311,9 @@ func (c *NetService) OnIncomingMessage(con *websocket.Conn, mt int, msg []byte) 
 			}
 
 			for _, player := range game.Players {
+				if !player.Connected {
+					continue
+				}
 				if err := c.SendPacket(player.Connection, CancelGamePacket{}); err != nil {
 					fmt.Println(err)
 				}

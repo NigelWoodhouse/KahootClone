@@ -86,3 +86,61 @@ func TestEndQuestionTransitionsPlayToReveal(t *testing.T) {
 		t.Errorf("duplicate EndQuestion changed CurrentQuestion to %d, want 0", game.CurrentQuestion)
 	}
 }
+
+func TestPlayerDisconnectPreservesPlayerAndSkipsInAutoReveal(t *testing.T) {
+	game := Game{
+		State:           PlayState,
+		CurrentQuestion: 0,
+		Time:            25,
+		Quiz: entity.Quiz{
+			Questions: []entity.QuizQuestion{
+				{
+					Name: "Question 1",
+					Time: 30,
+					Choices: []entity.QuizChoice{
+						{Name: "A", Correct: true},
+						{Name: "B", Correct: false},
+					},
+				},
+			},
+		},
+	}
+
+	game.OnPlayerConnect("Alice", "", nil)
+	game.OnPlayerConnect("Bob", "", nil)
+	if len(game.Players) != 2 {
+		t.Fatalf("got %d players, want 2", len(game.Players))
+	}
+
+	alice := game.Players[0]
+	bob := game.Players[1]
+	alice.Points = 900
+	aliceId := alice.Id.String()
+
+	// Alice swaps apps / disconnects: stays in Players with score intact.
+	game.OnPlayerDisconnect(alice, nil)
+	if len(game.Players) != 2 {
+		t.Fatalf("got %d players after disconnect, want 2", len(game.Players))
+	}
+	if alice.Connected {
+		t.Errorf("expected Alice to be marked disconnected")
+	}
+
+	// Bob answers; since all connected players have now answered, the game reveals.
+	game.OnPlayerAnswer(0, bob)
+	if game.State != RevealState {
+		t.Fatalf("game.State = %v, want %v", game.State, RevealState)
+	}
+
+	// Alice reconnects with her playerId; no duplicate player is added and score stays intact.
+	game.OnPlayerConnect("Alice", aliceId, nil)
+	if len(game.Players) != 2 {
+		t.Fatalf("got %d players after reconnect, want 2", len(game.Players))
+	}
+	if !alice.Connected {
+		t.Errorf("expected Alice to be marked connected after reconnect")
+	}
+	if alice.Points != 900 {
+		t.Errorf("Alice points = %d, want 900", alice.Points)
+	}
+}

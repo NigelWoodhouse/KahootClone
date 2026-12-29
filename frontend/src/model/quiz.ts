@@ -24,7 +24,7 @@ export interface QuizChoice {
     correct: boolean;
 }
 
-export const COLORS = ["bg-pink-400", "bg-blue-400", "bg-yellow-400", "bg-purple-400"];
+export const COLORS = ["bg-pink-400", "bg-blue-400", "bg-green-400", "bg-purple-400"];
 
 export function createDefaultQuestion(): QuizQuestion {
     return {

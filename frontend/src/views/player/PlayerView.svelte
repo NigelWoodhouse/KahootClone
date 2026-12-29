@@ -9,7 +9,7 @@
     import PlayerEndView from "./PlayerEndView.svelte";
 
     let game = new PlayerGame();
-    let active = false;
+    let active = game.tryRestoreSession();
 
     function onJoin() {
         active = true;

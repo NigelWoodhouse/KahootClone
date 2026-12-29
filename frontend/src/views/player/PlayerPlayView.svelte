@@ -1,11 +1,9 @@
 <script lang="ts">
-    import { onMount } from "svelte";
     import QuizChoiceCard from "../../lib/play/QuizChoiceCard.svelte";
     import { COLORS } from "../../model/quiz";
-    import type { PlayerGame } from "../../service/player/player";
+    import { answered, type PlayerGame } from "../../service/player/player";
 
     export let game: PlayerGame;
-    let answered = false;
 
     const bubbles = [
         { left: "25%", size: 100, delay: 0, duration: 25 },
@@ -21,17 +19,13 @@
     ];
 
     function onClick(i: number) {
+        if ($answered) return;
         game.answer(i);
-        answered = true;
     }
-
-    onMount(() => {
-        answered = false;
-    });
 </script>
 
 <div class="page-background relative isolate flex flex-wrap w-full min-h-screen overflow-hidden">
-    {#if !answered}
+    {#if !$answered}
         {#each COLORS as color, i}
             <QuizChoiceCard {color}>
                 <button class="h-full w-full" on:click={() => onClick(i)}
