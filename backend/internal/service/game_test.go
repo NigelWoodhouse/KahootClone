@@ -144,3 +144,41 @@ func TestPlayerDisconnectPreservesPlayerAndSkipsInAutoReveal(t *testing.T) {
 		t.Errorf("Alice points = %d, want 900", alice.Points)
 	}
 }
+
+func TestReconnectByNameResumesDisconnectedPlayerAndBlocksDuplicateActiveName(t *testing.T) {
+	game := Game{
+		State: PlayState,
+		Quiz: entity.Quiz{
+			Questions: []entity.QuizQuestion{
+				{Name: "Q1", Time: 30},
+			},
+		},
+	}
+
+	game.OnPlayerConnect("Alice", "", nil)
+	if len(game.Players) != 1 {
+		t.Fatalf("got %d players, want 1", len(game.Players))
+	}
+
+	alice := game.Players[0]
+	alice.Points = 750
+
+	// While Alice is connected, another player trying to join as "alice" cannot hijack or duplicate her.
+	game.OnPlayerConnect("alice", "", nil)
+	if len(game.Players) != 1 {
+		t.Fatalf("got %d players when active duplicate tried to join, want 1", len(game.Players))
+	}
+
+	// Once Alice disconnects, signing back in with the same name resumes her original instance.
+	game.OnPlayerDisconnect(alice, nil)
+	game.OnPlayerConnect("Alice", "", nil)
+	if len(game.Players) != 1 {
+		t.Fatalf("got %d players after reconnect by name, want 1", len(game.Players))
+	}
+	if !alice.Connected {
+		t.Errorf("expected Alice to be connected after name reconnect")
+	}
+	if alice.Points != 750 {
+		t.Errorf("Alice points = %d, want 750", alice.Points)
+	}
+}

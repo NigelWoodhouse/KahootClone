@@ -1,6 +1,6 @@
 <script lang="ts">
     import { GameState } from "../../service/net";
-    import { PlayerGame, gameCancelled, gameState } from "../../service/player/player";
+    import { PlayerGame, gameCancelled, gameState, joinError } from "../../service/player/player";
     import PlayerJoinView from "./PlayerJoinView.svelte";
     import PlayerLobbyView from "./PlayerLobbyView.svelte";
     import PlayerPlayView from "./PlayerPlayView.svelte";
@@ -15,7 +15,7 @@
         active = true;
     }
 
-    $: if ($gameCancelled) {
+    $: if ($gameCancelled || $joinError) {
         active = false;
     }
 
@@ -31,5 +31,5 @@
 {#if active}
     <svelte:component this={views[$gameState]} {game} />
 {:else}
-    <PlayerJoinView on:join={onJoin} {game} sessionClosed={$gameCancelled} />
+    <PlayerJoinView on:join={onJoin} {game} sessionClosed={$gameCancelled} errorMessage={$joinError} />
 {/if}

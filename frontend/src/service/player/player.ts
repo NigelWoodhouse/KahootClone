@@ -1,5 +1,5 @@
 import { writable, type Writable } from "svelte/store";
-import { NetService, PacketTypes, type Packet, type ConnectPacket, GameState, type ChangeGameStatePacket, type QuestionAnswerPacket, type PlayerRevealPacket, type LeaderboardPacket, type LeaderboardEntry, type PlayerSessionPacket } from "../net";
+import { NetService, PacketTypes, type Packet, type ConnectPacket, GameState, type ChangeGameStatePacket, type QuestionAnswerPacket, type PlayerRevealPacket, type LeaderboardPacket, type LeaderboardEntry, type PlayerSessionPacket, type JoinErrorPacket } from "../net";
 
 const SESSION_STORAGE_KEY = "kahoot_player_session";
 
@@ -19,6 +19,7 @@ export const leaderboard: Writable<LeaderboardEntry[]> = writable([]);
 export const intermissionImage: Writable<string | null> = writable(null);
 export const intermissionQuestionName: Writable<string | null> = writable(null);
 export const gameCancelled: Writable<boolean> = writable(false);
+export const joinError: Writable<string | null> = writable(null);
 
 export class PlayerGame {
     private net: NetService;
@@ -59,24 +60,29 @@ export class PlayerGame {
         }
     }
 
-    private saveSession(session: StoredPlayerSession | null) {
-        this.currentSession = session;
-        if (typeof sessionStorage === "undefined") return;
+    private isDebugPlayerTab(): boolean {
+        if (typeof window === "undefined") return false;
+        const params = new URLSearchParams(window.location.search);
+        return params.get("debug") === "players";
+    }
+
+    private writeStorage(storage: Storage | undefined, session: StoredPlayerSession | null) {
+        if (!storage) return;
         try {
             if (session) {
-                sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+                storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
             } else {
-                sessionStorage.removeItem(SESSION_STORAGE_KEY);
+                storage.removeItem(SESSION_STORAGE_KEY);
             }
         } catch {
             // Ignore storage access errors in restricted contexts.
         }
     }
 
-    private loadSession(): StoredPlayerSession | null {
-        if (typeof sessionStorage === "undefined") return null;
+    private readStorage(storage: Storage | undefined): StoredPlayerSession | null {
+        if (!storage) return null;
         try {
-            const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
+            const raw = storage.getItem(SESSION_STORAGE_KEY);
             if (!raw) return null;
             const parsed = JSON.parse(raw) as Partial<StoredPlayerSession>;
             if (typeof parsed.code === "string" && typeof parsed.name === "string" && parsed.code && parsed.name) {
@@ -92,6 +98,27 @@ export class PlayerGame {
         return null;
     }
 
+    private saveSession(session: StoredPlayerSession | null) {
+        this.currentSession = session;
+        if (typeof sessionStorage !== "undefined") {
+            this.writeStorage(sessionStorage, session);
+        }
+        if (!this.isDebugPlayerTab() && typeof localStorage !== "undefined") {
+            this.writeStorage(localStorage, session);
+        }
+    }
+
+    private loadSession(): StoredPlayerSession | null {
+        if (typeof sessionStorage !== "undefined") {
+            const fromSession = this.readStorage(sessionStorage);
+            if (fromSession) return fromSession;
+        }
+        if (!this.isDebugPlayerTab() && typeof localStorage !== "undefined") {
+            return this.readStorage(localStorage);
+        }
+        return null;
+    }
+
     private sendConnectPacket(session: StoredPlayerSession) {
         let packet: ConnectPacket = {
             id: PacketTypes.Connect,
@@ -103,19 +130,22 @@ export class PlayerGame {
     }
 
     tryRestoreSession(): boolean {
-        if (typeof window !== "undefined") {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get("debug") === "players") {
-                return false;
-            }
-        }
-
         const saved = this.loadSession();
         if (!saved) {
             return false;
         }
 
+        if (this.isDebugPlayerTab() && typeof window !== "undefined") {
+            const params = new URLSearchParams(window.location.search);
+            const debugCode = params.get("code");
+            const debugName = params.get("name");
+            if (!debugCode || !debugName || saved.code !== debugCode || saved.name !== debugName) {
+                return false;
+            }
+        }
+
         gameCancelled.set(false);
+        joinError.set(null);
         playerName.set(saved.name);
         this.currentSession = saved;
         this.needsReconnectOnOpen = false;
@@ -126,6 +156,7 @@ export class PlayerGame {
 
     join(code: string, name: string){
         gameCancelled.set(false);
+        joinError.set(null);
         points.set(0);
         totalPoints.set(0);
         answered.set(false);
@@ -156,6 +187,23 @@ export class PlayerGame {
                 this.needsReconnectOnOpen = false;
                 this.net.setAutoReconnect(false);
                 gameCancelled.set(true);
+                joinError.set(null);
+                gameState.set(GameState.Lobby);
+                points.set(0);
+                totalPoints.set(0);
+                answered.set(false);
+                leaderboard.set([]);
+                intermissionImage.set(null);
+                intermissionQuestionName.set(null);
+                break;
+            }
+
+            case PacketTypes.JoinError: {
+                let data = packet as JoinErrorPacket;
+                this.saveSession(null);
+                this.needsReconnectOnOpen = false;
+                this.net.setAutoReconnect(false);
+                joinError.set(data.message);
                 gameState.set(GameState.Lobby);
                 points.set(0);
                 totalPoints.set(0);

@@ -109,7 +109,7 @@
     </div>
 
     <div
-        class="relative z-10 flex min-h-0 flex-1 items-center justify-center p-6"
+        class="relative z-10 flex min-h-0 flex-1 items-center justify-center px-10 py-6"
     >
         {#if displayImage}
             <div class="flex h-full min-h-0 w-full items-center gap-6">
@@ -123,14 +123,16 @@
                     />
                 </div>
                 <div
-                    class="flex h-full min-h-0 min-w-0 flex-1 items-center justify-center overflow-y-auto"
+                    class="flex h-full min-h-0 min-w-0 flex-1 items-center justify-center px-4"
                 >
-                    <Leaderboard finish={true} leaderboard={$leaderboard} fit={true} />
+                    <div class="flex h-full min-h-0 w-[28rem] max-w-full items-center justify-center overflow-y-auto">
+                        <Leaderboard finish={true} leaderboard={$leaderboard} fit={true} />
+                    </div>
                 </div>
             </div>
         {:else}
             <div
-                class="flex h-full min-h-0 w-full max-w-md items-center justify-center overflow-y-auto"
+                class="flex h-full min-h-0 w-[28rem] max-w-full items-center justify-center overflow-y-auto"
             >
                 <Leaderboard finish={true} leaderboard={$leaderboard} fit={true} />
             </div>

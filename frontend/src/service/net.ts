@@ -14,7 +14,8 @@ export enum PacketTypes {
     PlayerDisconnect,
     CancelGame,
     EndQuestion,
-    PlayerSession
+    PlayerSession,
+    JoinError
 }
 
 export enum GameState {
@@ -60,6 +61,10 @@ export interface PlayerSessionPacket extends Packet {
     totalPoints: number;
     answered: boolean;
     lastAwardedPoints: number;
+}
+
+export interface JoinErrorPacket extends Packet {
+    message: string;
 }
 
 export interface QuestionShowPacket extends Packet {

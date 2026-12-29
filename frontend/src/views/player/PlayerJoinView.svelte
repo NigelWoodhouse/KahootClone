@@ -10,6 +10,7 @@
     let name: string = "";
     export let game: PlayerGame;
     export let sessionClosed = false;
+    export let errorMessage: string | null = null;
 
     function join() {
         dispatch("join");
@@ -35,7 +36,11 @@
 >
     <div>
         <h2 class="text-white font-bold text-5xl text-center">Quiz</h2>
-        {#if sessionClosed}
+        {#if errorMessage}
+            <p class="mt-4 text-center text-white" role="status">
+                {errorMessage}
+            </p>
+        {:else if sessionClosed}
             <p class="mt-4 text-center text-white" role="status">
                 The host has closed this session. Join another game when you are
                 ready.

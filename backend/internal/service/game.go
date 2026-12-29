@@ -6,6 +6,7 @@ import (
 	"math/rand"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -343,6 +344,19 @@ func (g *Game) findPlayerByIdLocked(playerId string) *Player {
 	return nil
 }
 
+func (g *Game) findPlayerByNameLocked(name string) *Player {
+	normalized := strings.TrimSpace(name)
+	if normalized == "" {
+		return nil
+	}
+	for _, player := range g.Players {
+		if strings.EqualFold(strings.TrimSpace(player.Name), normalized) {
+			return player
+		}
+	}
+	return nil
+}
+
 func (g *Game) syncPlayerStateLocked(player *Player) {
 	if g.netService == nil {
 		return
@@ -379,11 +393,38 @@ func (g *Game) OnPlayerConnect(name string, playerId string, connection *websock
 		return
 	}
 
-	fmt.Println(name, "joined the game")
+	trimmedName := strings.TrimSpace(name)
+	if trimmedName == "" {
+		if g.netService != nil {
+			_ = g.netService.SendPacket(connection, JoinErrorPacket{
+				Message: "Please enter a name to join the game.",
+			})
+		}
+		return
+	}
+
+	if existingByName := g.findPlayerByNameLocked(trimmedName); existingByName != nil {
+		if !existingByName.Connected {
+			existingByName.Connection = connection
+			existingByName.Connected = true
+			fmt.Println(existingByName.Name, "reconnected by name")
+			g.syncPlayerStateLocked(existingByName)
+			return
+		}
+
+		if g.netService != nil {
+			_ = g.netService.SendPacket(connection, JoinErrorPacket{
+				Message: "That name is already taken in this game.",
+			})
+		}
+		return
+	}
+
+	fmt.Println(trimmedName, "joined the game")
 
 	player := Player{
 		Id:         uuid.New(),
-		Name:       name,
+		Name:       trimmedName,
 		Connection: connection,
 		Connected:  true,
 	}

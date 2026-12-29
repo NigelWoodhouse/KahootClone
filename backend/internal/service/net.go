@@ -66,6 +66,10 @@ type PlayerSessionPacket struct {
 	LastAwardedPoints int    `json:"lastAwardedPoints"`
 }
 
+type JoinErrorPacket struct {
+	Message string `json:"message"`
+}
+
 type TickPacket struct {
 	Tick int `json:"tick"`
 }
@@ -113,6 +117,10 @@ func (c *NetService) packetIdToPacket(packetId uint8) any {
 	case 13:
 		{
 			return &PlayerSessionPacket{}
+		}
+	case 14:
+		{
+			return &JoinErrorPacket{}
 		}
 	}
 
@@ -164,6 +172,10 @@ func (c *NetService) packetToPacketId(packet any) (uint8, error) {
 	case PlayerSessionPacket:
 		{
 			return 13, nil
+		}
+	case JoinErrorPacket:
+		{
+			return 14, nil
 		}
 	}
 
